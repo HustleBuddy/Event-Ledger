@@ -25,8 +25,14 @@ public class AccountServiceClient {
     public void sendTransaction(String accountId, TransactionRequest request) {
         log.info("Forwarding transaction for event {} to Account Service with timeout/retry/cb", request.getEventId());
         try {
+            String traceId = org.slf4j.MDC.get("traceId");
+            if (traceId == null) {
+                traceId = java.util.UUID.randomUUID().toString().replace("-", "");
+            }
+
             webClient.post()
                     .uri("/accounts/{accountId}/transactions", accountId)
+                    .header("X-Trace-Id", traceId)
                     .bodyValue(request)
                     .retrieve()
                     .toBodilessEntity()
