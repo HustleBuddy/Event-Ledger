@@ -13,6 +13,7 @@ public class EventResponse {
     private String currency;
     private Instant eventTimestamp;
     private Map<String, Object> metadata;
+    private String status;
 
     public EventResponse() {}
 
@@ -24,6 +25,7 @@ public class EventResponse {
         this.currency = event.getCurrency();
         this.eventTimestamp = event.getEventTimestamp();
         this.metadata = event.getMetadata();
+        this.status = event.getStatus() != null ? event.getStatus().name() : "PROCESSED";
     }
 
     public String getEventId() {
@@ -80,5 +82,13 @@ public class EventResponse {
 
     public void setMetadata(Map<String, Object> metadata) {
         this.metadata = metadata;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

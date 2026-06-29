@@ -17,6 +17,8 @@ public class EventService {
     private final EventRepository eventRepository;
     private final AccountServiceClient accountServiceClient;
     private final Counter duplicateEventsCounter;
+    private final Counter processedEventsCounter;
+    private final Counter failedEventsCounter;
     private final io.micrometer.core.instrument.Timer eventProcessingTimer;
 
     public EventService(EventRepository eventRepository, AccountServiceClient accountServiceClient, MeterRegistry meterRegistry) {
@@ -25,8 +27,14 @@ public class EventService {
         this.duplicateEventsCounter = Counter.builder("duplicate_events_total")
                 .description("Total number of duplicate event submissions received")
                 .register(meterRegistry);
-        this.eventProcessingTimer = io.micrometer.core.instrument.Timer.builder("event_processing_duration")
-                .description("Duration of new event processing")
+        this.processedEventsCounter = Counter.builder("processed_events_total")
+                .description("Total number of successfully processed events")
+                .register(meterRegistry);
+        this.failedEventsCounter = Counter.builder("failed_events_total")
+                .description("Total number of failed event processing attempts")
+                .register(meterRegistry);
+        this.eventProcessingTimer = io.micrometer.core.instrument.Timer.builder("event_processing_duration_seconds")
+                .description("Duration of new event processing in seconds")
                 .register(meterRegistry);
     }
 
@@ -53,7 +61,7 @@ public class EventService {
                     request.getMetadata()
             );
 
-            // Store event locally
+            // Store event locally first (never lose an event)
             Event savedEvent = eventRepository.save(event);
 
             // Forward transaction to Account Service
@@ -64,7 +72,19 @@ public class EventService {
                     savedEvent.getCurrency(),
                     savedEvent.getEventTimestamp()
             );
-            accountServiceClient.sendTransaction(savedEvent.getAccountId(), transactionRequest);
+
+            try {
+                accountServiceClient.sendTransaction(savedEvent.getAccountId(), transactionRequest);
+                savedEvent.setStatus(EventStatus.PROCESSED);
+                processedEventsCounter.increment();
+                log.info("Event {} successfully forwarded to Account Service", savedEvent.getEventId());
+            } catch (Exception e) {
+                savedEvent.setStatus(EventStatus.PENDING);
+                failedEventsCounter.increment();
+                log.warn("Account Service unavailable for event {}. Marked as PENDING for async retry. Reason: {}",
+                        savedEvent.getEventId(), e.getMessage());
+            }
+            eventRepository.save(savedEvent);
 
             return new EventProcessResult(savedEvent, false);
         });

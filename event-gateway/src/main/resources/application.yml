@@ -27,6 +27,12 @@ management:
   endpoint:
     health:
       show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 resilience4j:
   circuitbreaker:
@@ -45,6 +51,8 @@ resilience4j:
         waitDuration: 100ms
         enableExponentialBackoff: true
         exponentialBackoffMultiplier: 2
+        enableRandomizedWait: true
+        randomizedWaitFactor: 0.5
         retryExceptions:
           - org.springframework.web.reactive.function.client.WebClientRequestException
           - java.io.IOException
@@ -55,3 +63,14 @@ resilience4j:
       accountServiceTimeLimiter:
         timeoutDuration: 1s
 
+account:
+  service:
+    url: http://localhost:8081
+
+gateway:
+  ratelimit:
+    requests-per-second: 50
+  pending:
+    scheduler:
+      interval-ms: 30000
+      max-retries: 5

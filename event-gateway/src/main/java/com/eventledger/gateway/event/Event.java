@@ -33,6 +33,13 @@ public class Event {
     @Column(name = "metadata", length = 2000)
     private Map<String, Object> metadata;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private EventStatus status = EventStatus.PROCESSED;
+
+    @Column(name = "retry_count", nullable = false)
+    private int retryCount = 0;
+
     public Event() {}
 
     public Event(String eventId, String accountId, EventType type, BigDecimal amount, String currency, Instant eventTimestamp, Map<String, Object> metadata) {
@@ -43,6 +50,8 @@ public class Event {
         this.currency = currency;
         this.eventTimestamp = eventTimestamp;
         this.metadata = metadata;
+        this.status = EventStatus.PROCESSED;
+        this.retryCount = 0;
     }
 
     // Getters and Setters
@@ -100,5 +109,21 @@ public class Event {
 
     public void setMetadata(Map<String, Object> metadata) {
         this.metadata = metadata;
+    }
+
+    public EventStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EventStatus status) {
+        this.status = status;
+    }
+
+    public int getRetryCount() {
+        return retryCount;
+    }
+
+    public void setRetryCount(int retryCount) {
+        this.retryCount = retryCount;
     }
 }
