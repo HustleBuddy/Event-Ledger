@@ -63,6 +63,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
     }
 
+    @ExceptionHandler(io.github.resilience4j.circuitbreaker.CallNotPermittedException.class)
+    public ResponseEntity<Map<String, Object>> handleCallNotPermittedException(io.github.resilience4j.circuitbreaker.CallNotPermittedException ex) {
+        log.error("Circuit breaker is open: {}", ex.getMessage());
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+        body.put("error", "Service Unavailable");
+        body.put("message", "Account Service is temporarily unavailable due to repeated failures (Circuit Breaker Open).");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+    }
+
     @ExceptionHandler(org.springframework.web.reactive.function.client.WebClientResponseException.class)
     public ResponseEntity<Map<String, Object>> handleWebClientResponse(org.springframework.web.reactive.function.client.WebClientResponseException ex) {
         log.error("Account Service returned error status: {}, body: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
