@@ -9,6 +9,7 @@ services:
     container_name: account-service
     ports:
       - "8081:8081"
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
       interval: 10s
@@ -23,6 +24,7 @@ services:
     container_name: event-gateway
     ports:
       - "8080:8080"
+    restart: unless-stopped
     environment:
       - ACCOUNT_SERVICE_URL=http://account-service:8081
     depends_on:

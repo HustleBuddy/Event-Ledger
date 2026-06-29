@@ -17,12 +17,16 @@ public class EventService {
     private final EventRepository eventRepository;
     private final AccountServiceClient accountServiceClient;
     private final Counter duplicateEventsCounter;
+    private final io.micrometer.core.instrument.Timer eventProcessingTimer;
 
     public EventService(EventRepository eventRepository, AccountServiceClient accountServiceClient, MeterRegistry meterRegistry) {
         this.eventRepository = eventRepository;
         this.accountServiceClient = accountServiceClient;
         this.duplicateEventsCounter = Counter.builder("duplicate_events_total")
                 .description("Total number of duplicate event submissions received")
+                .register(meterRegistry);
+        this.eventProcessingTimer = io.micrometer.core.instrument.Timer.builder("event_processing_duration")
+                .description("Duration of new event processing")
                 .register(meterRegistry);
     }
 
@@ -35,33 +39,35 @@ public class EventService {
             return new EventProcessResult(existingEvent.get(), true);
         }
 
-        log.info("Processing new event: eventId={}, accountId={}, type={}, amount={}",
-                request.getEventId(), request.getAccountId(), request.getType(), request.getAmount());
+        return eventProcessingTimer.record(() -> {
+            log.info("Processing new event: eventId={}, accountId={}, type={}, amount={}",
+                    request.getEventId(), request.getAccountId(), request.getType(), request.getAmount());
 
-        Event event = new Event(
-                request.getEventId(),
-                request.getAccountId(),
-                EventType.valueOf(request.getType()),
-                request.getAmount(),
-                request.getCurrency(),
-                request.getEventTimestamp(),
-                request.getMetadata()
-        );
+            Event event = new Event(
+                    request.getEventId(),
+                    request.getAccountId(),
+                    EventType.valueOf(request.getType()),
+                    request.getAmount(),
+                    request.getCurrency(),
+                    request.getEventTimestamp(),
+                    request.getMetadata()
+            );
 
-        // Store event locally
-        Event savedEvent = eventRepository.save(event);
+            // Store event locally
+            Event savedEvent = eventRepository.save(event);
 
-        // Forward transaction to Account Service
-        TransactionRequest transactionRequest = new TransactionRequest(
-                savedEvent.getEventId(),
-                savedEvent.getType().name(),
-                savedEvent.getAmount(),
-                savedEvent.getCurrency(),
-                savedEvent.getEventTimestamp()
-        );
-        accountServiceClient.sendTransaction(savedEvent.getAccountId(), transactionRequest);
+            // Forward transaction to Account Service
+            TransactionRequest transactionRequest = new TransactionRequest(
+                    savedEvent.getEventId(),
+                    savedEvent.getType().name(),
+                    savedEvent.getAmount(),
+                    savedEvent.getCurrency(),
+                    savedEvent.getEventTimestamp()
+            );
+            accountServiceClient.sendTransaction(savedEvent.getAccountId(), transactionRequest);
 
-        return new EventProcessResult(savedEvent, false);
+            return new EventProcessResult(savedEvent, false);
+        });
     }
 
     public Optional<Event> getEventById(String eventId) {

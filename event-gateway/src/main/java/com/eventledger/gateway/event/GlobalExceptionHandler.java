@@ -14,19 +14,31 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.ProblemDetail;
+import org.slf4j.MDC;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        log.warn("Validation error: {}", ex.getMessage());
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "Bad Request");
+    private ResponseEntity<ProblemDetail> createErrorResponse(HttpStatus status, String error, String message, HttpServletRequest request) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(status, message);
+        detail.setTitle(error);
+        detail.setProperty("timestamp", Instant.now().toString());
+        detail.setProperty("status", status.value());
+        detail.setProperty("error", error);
+        detail.setProperty("message", message);
+        detail.setProperty("path", request.getRequestURI());
+        String traceId = MDC.get("traceId");
+        detail.setProperty("traceId", traceId != null ? traceId : "");
+        return ResponseEntity.status(status).body(detail);
+    }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> handleValidationExceptions(MethodArgumentNotValidException ex, HttpServletRequest request) {
+        log.warn("Validation error: {}", ex.getMessage());
         Map<String, String> errors = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
@@ -36,63 +48,39 @@ public class GlobalExceptionHandler {
                         (error1, error2) -> error1
                 ));
 
-        body.put("message", "Validation failed");
-        body.put("details", errors);
-        return ResponseEntity.badRequest().body(body);
+        ResponseEntity<ProblemDetail> response = createErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", "Validation failed", request);
+        response.getBody().setProperty("details", errors);
+        return response;
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, Object>> handleMessageNotReadable(HttpMessageNotReadableException ex) {
+    public ResponseEntity<ProblemDetail> handleMessageNotReadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         log.warn("Malformed HTTP request: {}", ex.getMessage());
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "Bad Request");
-        body.put("message", "Malformed JSON request body or invalid type formats");
-        return ResponseEntity.badRequest().body(body);
+        return createErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", "Malformed JSON request body or invalid type formats", request);
     }
 
     @ExceptionHandler(AccountServiceUnavailableException.class)
-    public ResponseEntity<Map<String, Object>> handleAccountServiceUnavailable(AccountServiceUnavailableException ex) {
+    public ResponseEntity<ProblemDetail> handleAccountServiceUnavailable(AccountServiceUnavailableException ex, HttpServletRequest request) {
         log.error("Account Service Unavailable: {}", ex.getMessage());
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
-        body.put("error", "Service Unavailable");
-        body.put("message", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+        return createErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage(), request);
     }
 
     @ExceptionHandler(io.github.resilience4j.circuitbreaker.CallNotPermittedException.class)
-    public ResponseEntity<Map<String, Object>> handleCallNotPermittedException(io.github.resilience4j.circuitbreaker.CallNotPermittedException ex) {
+    public ResponseEntity<ProblemDetail> handleCallNotPermittedException(io.github.resilience4j.circuitbreaker.CallNotPermittedException ex, HttpServletRequest request) {
         log.error("Circuit breaker is open: {}", ex.getMessage());
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
-        body.put("error", "Service Unavailable");
-        body.put("message", "Account Service is temporarily unavailable due to repeated failures (Circuit Breaker Open).");
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+        return createErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable",
+                "Account Service is temporarily unavailable due to repeated failures (Circuit Breaker Open).", request);
     }
 
     @ExceptionHandler(org.springframework.web.reactive.function.client.WebClientResponseException.class)
-    public ResponseEntity<Map<String, Object>> handleWebClientResponse(org.springframework.web.reactive.function.client.WebClientResponseException ex) {
+    public ResponseEntity<ProblemDetail> handleWebClientResponse(org.springframework.web.reactive.function.client.WebClientResponseException ex, HttpServletRequest request) {
         log.error("Account Service returned error status: {}, body: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", ex.getStatusCode().value());
-        body.put("error", "Bad Gateway");
-        body.put("message", "Account Service error: " + ex.getStatusText());
-        return ResponseEntity.status(ex.getStatusCode()).body(body);
+        return createErrorResponse(HttpStatus.valueOf(ex.getStatusCode().value()), "Bad Gateway", "Account Service error: " + ex.getStatusText(), request);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex) {
+    public ResponseEntity<ProblemDetail> handleGenericException(Exception ex, HttpServletRequest request) {
         log.error("Uncaught exception occurred", ex);
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        body.put("error", "Internal Server Error");
-        body.put("message", "An unexpected error occurred: " + ex.getMessage());
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "An unexpected error occurred: " + ex.getMessage(), request);
     }
 }
