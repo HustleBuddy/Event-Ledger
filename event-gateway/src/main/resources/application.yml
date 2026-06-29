@@ -49,6 +49,7 @@ resilience4j:
           - org.springframework.web.reactive.function.client.WebClientRequestException
           - java.io.IOException
           - java.util.concurrent.TimeoutException
+          - com.eventledger.gateway.event.AccountServiceUnavailableException
   timelimiter:
     instances:
       accountServiceTimeLimiter:

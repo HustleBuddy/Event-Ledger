@@ -49,6 +49,9 @@ public class AccountService {
         // Link the transaction to the account
         account.addTransaction(transaction);
 
+        // Sort in memory to keep transactions in chronological order (handling out-of-order arrivals)
+        account.getTransactions().sort(java.util.Comparator.comparing(Transaction::getEventTimestamp));
+
         // Recalculate balance from all transactions (ensures out-of-order correctness)
         BigDecimal calculatedBalance = BigDecimal.ZERO;
         for (Transaction tx : account.getTransactions()) {

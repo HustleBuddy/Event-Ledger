@@ -46,6 +46,11 @@ public class AccountServiceClient {
             throw new AccountServiceUnavailableException("Account Service is unreachable", e);
         } catch (Exception e) {
             log.error("Unexpected or timeout error calling Account Service", e);
+            if (e instanceof java.util.concurrent.TimeoutException ||
+                    e.getCause() instanceof java.util.concurrent.TimeoutException ||
+                    (e.getMessage() != null && e.getMessage().contains("Timeout"))) {
+                throw new AccountServiceUnavailableException("Account Service call timed out", e);
+            }
             throw e;
         }
     }
