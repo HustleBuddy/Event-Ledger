@@ -1,17 +1,5 @@
 # Take-Home Project: Event Ledger
 
-## Overview
-
-Welcome, and thank you for your interest in this role!
-
-This take-home project is designed to evaluate your ability to build and operate distributed systems. You'll create two microservices that work together to process financial transaction events, with attention to observability, resiliency, and operational readiness.
-
-**You are expected and encouraged to use AI tools** (GitHub Copilot, ChatGPT, Claude, Cursor, or any other tool) to help you work — just as you would on the job. What we're evaluating is the quality of the end result and the engineering decisions you make along the way.
-
-**Time expectation:** 3–4 hours to produce a working solution.
-
----
-
 ## The Problem
 
 You are building an **Event Ledger** system composed of two microservices. The system receives financial transaction events from multiple upstream systems. These upstream systems are not perfectly synchronized, so:
