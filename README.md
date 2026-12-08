@@ -1,5 +1,11 @@
 # Event Ledger System
 
+[![Event Ledger CI](https://github.com/HustleBuddy/Event-Ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/HustleBuddy/Event-Ledger/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange.svg)
+![Spring Boot 3.4](https://img.shields.io/badge/Spring%20Boot-3.4.1-brightgreen.svg)
+![Resilience4j](https://img.shields.io/badge/Resilience4j-2.2-blue.svg)
+![OpenTelemetry](https://img.shields.io/badge/Observability-OTel%20%2B%20Prometheus%20%2B%20Grafana-purple.svg)
+
 A production-quality distributed Event Ledger processing system composed of two independent microservices: the public-facing **Event Gateway** and the internal **Account Service**.
 
 This system receives financial transaction events, validates them, deduplicates them, forwards them to the Account Service, and computes current balances correctly even when events arrive out-of-order or duplicate submissions occur.
